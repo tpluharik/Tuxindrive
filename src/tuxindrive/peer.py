@@ -488,8 +488,9 @@ class PeerLeaseManager:
 class PeerManager:
     """Runs direct, mutually authenticated SFTP shares between TuxInDrive peers."""
 
-    def __init__(self, rclone_path: str = "rclone", root: Path | None = None, audit: AuditTimeline | None = None) -> None:
+    def __init__(self, rclone_path: str = "rclone", root: Path | None = None, audit: AuditTimeline | None = None, *, admission=lambda: "") -> None:
         self.rclone_path = rclone_path
+        self.admission = admission
         self.root = root or config_root() / "peer"
         self._servers: dict[str, subprocess.Popen[str]] = {}
         self._shares: dict[str, PeerShare] = {}
@@ -607,6 +608,7 @@ class PeerManager:
         ).encode()
 
     def start(self, share: PeerShare) -> None:
+        self._check_admission()
         folder = Path(share.local_path).expanduser().resolve(strict=False)
         if not folder.is_dir():
             raise PeerError("Select an existing local folder to share")
@@ -801,12 +803,15 @@ class PeerManager:
         self.tor.shutdown()
 
     def start_discovery(self) -> None:
+        self._check_admission()
         self.discovery.start()
 
     def discover(self, timeout: float = 3.5) -> list[DiscoveredPeer]:
+        self._check_admission()
         return LanDiscovery.discover(timeout, self.identity_public_key())
 
     def request_access(self, peer: DiscoveredPeer, device_name: str = "") -> str:
+        self._check_admission()
         return LanDiscovery.request_access(
             peer,
             device_name or socket.gethostname() or "TuxInDrive device",
@@ -903,6 +908,7 @@ class PeerManager:
     def configure_connection(
         self, remote: str, invitation: PeerInvitation, private_key: Path | None = None
     ) -> None:
+        self._check_admission()
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", remote):
             raise PeerError("Peer account key contains unsupported characters")
         identity_private, _identity_public = self.ensure_identity()
@@ -970,7 +976,12 @@ class PeerManager:
         self.audit.record("policy", "transport blocked", "blocked", peer=share.name, detail=detail)
         raise PeerError(f"Policy violation: {detail}")
 
+    def _check_admission(self) -> None:
+        if reason := self.admission():
+            raise PeerError(reason)
+
     def _rclone(self) -> str:
+        self._check_admission()
         resolved = resolve_rclone(self.rclone_path)
         if resolved is None:
             resolved = install_rclone()

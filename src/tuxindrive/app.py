@@ -6879,7 +6879,8 @@ class TuxInDriveApplication(Gtk.Application):
         set_language(self.config.settings.language)
         self.rclone = RcloneClient(self.config.settings.rclone_path,
                                    admission=lambda: self.managed_policy.blocked_reason)
-        self.capability_probe = ProviderCapabilityProbe(self.config.settings.rclone_path)
+        self.capability_probe = ProviderCapabilityProbe(self.config.settings.rclone_path,
+                                                       admission=lambda: self.managed_policy.blocked_reason)
         self.proton = ProtonDriveClient(self.config.settings.proton_drive_path,
                                        admission=lambda: self.managed_policy.blocked_reason)
         self.cloud_browser = CloudBrowserClient(
@@ -6895,7 +6896,8 @@ class TuxInDriveApplication(Gtk.Application):
             self.config.settings.streaming_refresh_mode
         )
         self.audit = AuditTimeline()
-        self.peers = PeerManager(self.config.settings.rclone_path, audit=self.audit)
+        self.peers = PeerManager(self.config.settings.rclone_path, audit=self.audit,
+                                 admission=lambda: self.managed_policy.blocked_reason)
         self.profiles = ProfileManager(self.store, self.rclone)
         self.network_meter = NetworkUsageMeter()
         self.search_index = FolderSearchIndex(cache_root() / "folder-search.sqlite3")
@@ -6911,7 +6913,7 @@ class TuxInDriveApplication(Gtk.Application):
                 self.config.settings.server_url,
                 self.config.settings.server_ca_file,
             )
-            if self.config.settings.server_integration_enabled
+            if self.config.settings.server_integration_enabled and not self.managed_policy.blocked_reason
             else None
         )
         self.window: MainWindow | None = None

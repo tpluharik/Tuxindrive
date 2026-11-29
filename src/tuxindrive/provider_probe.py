@@ -37,10 +37,12 @@ class ProviderCapabilityProbe:
         *,
         ttl_seconds: float = 900.0,
         runner: Runner = subprocess.run,
+        admission: Callable[[], str] = lambda: "",
     ) -> None:
         self.executable = executable
         self.ttl_seconds = max(30.0, ttl_seconds)
         self.runner = runner
+        self.admission = admission
         self._cache: dict[str, tuple[float, LiveCapabilities]] = {}
 
     @staticmethod
@@ -51,6 +53,8 @@ class ProviderCapabilityProbe:
         )
 
     def probe(self, account: Account, *, now: float | None = None) -> LiveCapabilities:
+        if reason := self.admission():
+            return self._fallback(account, capabilities_for(account.provider), reason)
         current = time.monotonic() if now is None else now
         cached = self._cache.get(account.remote)
         if cached and current - cached[0] < self.ttl_seconds:

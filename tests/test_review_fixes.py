@@ -12,7 +12,9 @@ from unittest.mock import Mock, patch
 from tuxindrive.callbacks import ChangeMonitor
 from tuxindrive.engine import SyncEngine
 from tuxindrive.managed_policy import ManagedPolicy, desktop_policy
-from tuxindrive.models import AppSettings, Provider, SyncJob, SyncMode
+from tuxindrive.models import Account, AppSettings, Provider, SyncJob, SyncMode
+from tuxindrive.peer import PeerError, PeerManager
+from tuxindrive.provider_probe import ProviderCapabilityProbe
 from tuxindrive.proton import ProtonDriveClient, ProtonDriveError
 from tuxindrive.rclone import RcloneClient, RcloneError
 
@@ -124,6 +126,32 @@ class ProviderAdmissionTests(unittest.TestCase):
             engine._run_worker(self.job, Path("/unused.log"), callback, False)
         git.assert_not_called()
         self.assertTrue(callback.call_args.args[0].cancelled)
+
+    def test_peer_sharing_discovery_and_connection_are_blocked_before_work(self):
+        peer = PeerManager(root=Path("/never-created-by-test"), audit=Mock(), admission=lambda: self.reason)
+        with patch("tuxindrive.peer.spawn_process") as spawn, patch.object(peer.discovery, "start") as discover, \
+                patch("tuxindrive.peer.resolve_rclone") as resolve:
+            for action in (lambda: peer.start(Mock()), peer.start_discovery, peer.discover,
+                           lambda: peer.request_access(Mock()), lambda: peer.configure_connection("synthetic", Mock()), peer._rclone):
+                with self.assertRaisesRegex(PeerError, "invalid managed"):
+                    action()
+        spawn.assert_not_called()
+        discover.assert_not_called()
+        resolve.assert_not_called()
+
+    def test_capability_probe_blocks_before_runner_and_does_not_cache_failure(self):
+        reason = [self.reason]
+        runner = Mock(return_value=SimpleNamespace(returncode=1, stderr="synthetic"))
+        probe = ProviderCapabilityProbe(runner=runner, admission=lambda: reason[0])
+        account = Account("synthetic", Provider.GOOGLE_DRIVE, "Synthetic")
+        result = probe.probe(account)
+        self.assertFalse(result.verified)
+        self.assertIn("invalid managed", result.detail)
+        runner.assert_not_called()
+        self.assertEqual(probe._cache, {})
+        reason[0] = ""
+        probe.probe(account)
+        runner.assert_called_once()
 
     def test_controller_blocks_sync_runtime_and_mail_without_mutating_saved_state(self):
         from tests.test_sync_commands import controller_methods

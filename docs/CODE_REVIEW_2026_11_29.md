@@ -98,14 +98,14 @@ optional signing gate is enabled. There is no installed runtime impact.
 
 ## Validation and performance
 
-All 834 guarded Python tests passed with temporary XDG roots and an isolated
+All 836 guarded Python tests passed with temporary XDG roots and an isolated
 virtual display. Fifteen sync-command tests cover bulk and individual resume, real tray activation,
 policy deferral, safety pauses, retired invitations, streaming admission and
 unusable-folder isolation. Real process termination tests remain restricted to
 disposable CI containers; no live cloud sync, mailbox scan or application restart
 was performed.
 
-Eighteen additional regressions cover invalid-policy defaults and all affected
+Twenty additional regressions cover invalid-policy defaults and all affected
 admission boundaries, callback startup races, and the actual native verifier.
 
 Bandit 1.9.4 scanned all 72 Python files under `src` and `scripts`: zero

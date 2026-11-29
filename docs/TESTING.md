@@ -25,7 +25,7 @@ The dependency-install step is required when using an isolated Python environmen
 
 CI pins third-party actions by immutable commit, runs high-severity Bandit checks and `pip-audit`, and publishes a CycloneDX dependency SBOM with the package.
 
-The source defines **848 unit checks: 834 Python tests and 14 Android JVM tests**, plus three separate isolated process-lifecycle checks and four clean historical-upgrade scenarios. These counts describe test definitions, not evidence that a particular revision has passed CI. Thirty Python checks require an isolated GTK display. Tests use temporary directories and mocked cloud/Git/Tor processes where possible, so they do not require or expose real credentials or personal files. Coverage includes automatic, manual-only and Codex chat-only AI-tool backups, protocol-provider capability guards, selective transfer rules, non-destructive per-file recovery, managed policy, cloud copy, content indexing, aggregate tray state and error summaries, historical upgrades, and Gmail/Microsoft 365 attachment indexing. Server API and Network Lab integration use only temporary loopback listeners and fictional ciphertext-like bytes.
+The source defines **850 unit checks: 836 Python tests and 14 Android JVM tests**, plus three separate isolated process-lifecycle checks and four clean historical-upgrade scenarios. These counts describe test definitions, not evidence that a particular revision has passed CI. Thirty Python checks require an isolated GTK display. Tests use temporary directories and mocked cloud/Git/Tor processes where possible, so they do not require or expose real credentials or personal files. Coverage includes automatic, manual-only and Codex chat-only AI-tool backups, protocol-provider capability guards, selective transfer rules, non-destructive per-file recovery, managed policy, cloud copy, content indexing, aggregate tray state and error summaries, historical upgrades, and Gmail/Microsoft 365 attachment indexing. Server API and Network Lab integration use only temporary loopback listeners and fictional ciphertext-like bytes.
 
 ### Explicit synchronize all resume and review fixes in 0.26.84
 
@@ -39,7 +39,7 @@ evaluation rather than one disk write and policy probe per job. No test connects
 a provider or starts the user's application. See the
 [November code review](CODE_REVIEW_2026_11_29.md) for the findings and fixes.
 
-Eighteen additional checks cover fail-closed invalid policy, absent/valid policy
+Twenty additional checks cover fail-closed invalid policy, absent/valid policy
 compatibility, provider/runtime/OAuth/mount/incremental admission before work,
 queued-worker rechecks, manual-only monitor retirement and startup races, and
 the actual Windows verifier script. Windows CI also parses that script with
