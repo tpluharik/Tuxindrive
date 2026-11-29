@@ -1,8 +1,8 @@
 {
-  "version": "0.26.83",
-  "url": "https://github.com/tpluharik/Tuxindrive/releases/download/v0.26.83/TuxInDrive-0.26.83-android.apk",
-  "sha256": "3e4fb4e9f3e104da3b48a08a0c8943fbf9f1614570580b6c95637f45e8a02cae",
-  "notes": "Validated 0.26.83 release with the established Android signing identity. New scheduled mail indexing is desktop-only.",
-  "expires_at": "2027-02-05T20:01:12.105053+00:00",
-  "signature": "RAFLj+yAYB90mEOlxO864b3ifyunE2VrmIap9OY6CyBH3pOz3AmOLMyiNA/OAOnScqh6WkOP1j9xMdDOu+OkBQ=="
+  "version": "0.26.84",
+  "url": "https://github.com/tpluharik/Tuxindrive/releases/download/v0.26.84/TuxInDrive-0.26.84-android.apk",
+  "sha256": "182112609baa103635df460c788d972ed3bfa4f19b93144a7a47d0c1554b0a95",
+  "notes": "Companion release 0.26.84; established Android signing identity and existing sync safeguards retained.",
+  "expires_at": "2027-02-27T07:37:04.327937+00:00",
+  "signature": "jZK8g5UmXYpXxxP1NXDWop9RTwBuWPOkE6KOYgPaDvS1vEzGml1KghJYEuEeSrmvUKeIig9/FmKJ9XLrexXaBg=="
 }

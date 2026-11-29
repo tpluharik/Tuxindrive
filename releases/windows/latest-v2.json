@@ -1,8 +1,8 @@
 {
-  "version": "0.26.83",
-  "url": "https://github.com/tpluharik/Tuxindrive/releases/download/v0.26.83/TuxInDrive-0.26.83-windows-x64-setup.exe",
-  "sha256": "373180203f1995f57bd5b26eeae7fd86eb250b284310101804b17755d0df6091",
-  "notes": "Optional recurring background mail indexing for Gmail and Microsoft 365. Windows Authenticode publisher signing remains pending.",
-  "expires_at": "2027-02-05T20:01:11.271390+00:00",
-  "signature": "1nLpXjI7NX169PztZKHGlBDexcjKSY8X0K/4slgKdlWyY7qWrKt8QQrSCiOPL4Rzf/+FK7gGAANdCHV82O6xDA=="
+  "version": "0.26.84",
+  "url": "https://github.com/tpluharik/Tuxindrive/releases/download/v0.26.84/TuxInDrive-0.26.84-windows-x64-setup.exe",
+  "sha256": "6bbe09d8a8778130fc2bbead6b5aa33cf6d6ef11ea9dd4f869940adbfbea23df",
+  "notes": "Explicit resume and policy/callback fixes. Native Windows publisher signing remains pending.",
+  "expires_at": "2027-02-27T07:37:03.996986+00:00",
+  "signature": "2gPiv4EtryTsPyNa+g4TATvA+uCsJ/mPd6VrN0YIG/4KmZ+UpaDKf+qulRZMxbVPx2PLe9ZoKl1tEcOmLfM2Aw=="
 }

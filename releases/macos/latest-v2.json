@@ -1,8 +1,8 @@
 {
-  "version": "0.26.83",
-  "url": "https://github.com/tpluharik/Tuxindrive/releases/download/v0.26.83/TuxInDrive-0.26.83-macos-arm64.dmg",
-  "sha256": "fdb30b748c6ed6059880500d763eeccf55391d68d620b188fffcdea7fa90dd1d",
-  "notes": "Optional recurring background mail indexing for Gmail and Microsoft 365. Developer ID signing and notarization remain pending.",
-  "expires_at": "2027-02-05T20:01:11.499186+00:00",
-  "signature": "ZXMEluSGTSRZzmMK8wvDvMgP1l9Ma0PEl6aBn9gV7qIxVw11BLTd6/uIUmD6vUkQsPOGptValBMNjeMvmiRlBA=="
+  "version": "0.26.84",
+  "url": "https://github.com/tpluharik/Tuxindrive/releases/download/v0.26.84/TuxInDrive-0.26.84-macos-arm64.dmg",
+  "sha256": "a6b21d9b3726aec5d397f778299175b7e058f2680ca7a5746db8a9e971132c31",
+  "notes": "Explicit resume and policy/callback fixes. Apple Developer ID signing and notarization remain pending.",
+  "expires_at": "2027-02-27T07:37:04.082014+00:00",
+  "signature": "aRZ4ByKHOBGwY9HkBzeMmhCJh420BEyGwt8HRmZUs7rhgYIK9t0xlqzMNHIuayHzYEZlktYJxZQn6sQXxzetDg=="
 }

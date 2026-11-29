@@ -1,8 +1,8 @@
 {
-  "version": "0.26.83",
-  "url": "https://raw.githubusercontent.com/tpluharik/Tuxdrive/7f5dfd329edbbe73cb8b11e25f3297cf581035f6/dist/tuxdrive_0.26.83_all.deb",
-  "sha256": "595cba18e96460500b9ad959f6c6224e55cf751e02bdc136644deb1478af0b53",
-  "notes": "Verified direct compatibility upgrade to 0.26.83 using the original trusted signing key.",
-  "expires_at": "2027-02-05T20:00:54.233841+00:00",
-  "signature": "MtJNMsDn80y1espMy7NakdYADOzZ6cMuKnYkkG9QP4paikCn9SfUvAYG6777O1ncqhEMkwJ8JZRt24b0cT+PCw=="
+  "version": "0.26.84",
+  "url": "https://raw.githubusercontent.com/tpluharik/Tuxdrive/07025d445050bf9eee29eb189ae9a9d31f661735/dist/tuxdrive_0.26.84_all.deb",
+  "sha256": "cd212e39cc8edbd9274439f7f39e446cb6fb010affbbf2a8c1e378e1d6a6687c",
+  "notes": "Resume all disabled sync jobs, fail-closed administrator policy and manual-only backup monitor fixes. Safety checks remain enabled.",
+  "expires_at": "2027-02-27T07:37:03.929380+00:00",
+  "signature": "8onBxIkVTrvztAPqk4cZYRI0hQzYa4T9P8blOOKAbKcDVZj/KxZvdAYpZuly3Gajvqt9zXnJF+NFdwiPE14ZAA=="
 }

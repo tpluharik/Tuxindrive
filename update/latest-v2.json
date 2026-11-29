@@ -1,8 +1,8 @@
 {
-  "version": "0.26.83",
-  "url": "https://raw.githubusercontent.com/tpluharik/Tuxdrive/7f5dfd329edbbe73cb8b11e25f3297cf581035f6/dist/tuxdrive_0.26.83_all.deb",
-  "sha256": "595cba18e96460500b9ad959f6c6224e55cf751e02bdc136644deb1478af0b53",
-  "notes": "Optional recurring background Gmail/Microsoft 365 indexing. Existing mailboxes stay manual-only; closing the indexing view no longer cancels work.",
-  "expires_at": "2027-02-05T20:00:54.188392+00:00",
-  "signature": "s1q76R3mF1BuuRdkTmdapJ4UKPCc4noS4aqox1zGpSbj9aDXpR7vcujTIaOkFrJX/wzl+w8FkOED2KBUKFIbDw=="
+  "version": "0.26.84",
+  "url": "https://raw.githubusercontent.com/tpluharik/Tuxdrive/07025d445050bf9eee29eb189ae9a9d31f661735/dist/tuxdrive_0.26.84_all.deb",
+  "sha256": "cd212e39cc8edbd9274439f7f39e446cb6fb010affbbf2a8c1e378e1d6a6687c",
+  "notes": "Resume all disabled sync jobs, fail-closed administrator policy, manual-only backup monitor fixes and verified Windows signature-check syntax. Safety checks remain enabled.",
+  "expires_at": "2027-02-27T07:37:03.883331+00:00",
+  "signature": "yIjRoCitRw2B+rdvqpOijIWiUWT4eF4lCJ1T1q0SGgnBxU1qThSPvYX36xlizDh7yk/lHq5YV7oD20TXHk50Bg=="
 }
