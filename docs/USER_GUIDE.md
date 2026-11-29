@@ -2,7 +2,7 @@
 
 <p align="center"><img src="../branding/tuxindrive-logo.png" width="150" alt="TuxInDrive circular black-and-white penguin logo with a red bow tie"></p>
 
-This guide covers TuxInDrive 0.26.83 on Linux, Windows, macOS and Android. Windows and macOS retain the Linux GTK desktop layout, while Android reorganizes accounts, synchronized folders, cloud files, activity and settings for touch displays. Platform-specific installation and signing details are in [Platform support](PLATFORM_SUPPORT.md). Administrators and developers can continue with the [documentation index](README.md), [operations guide](OPERATIONS.md), and [architecture reference](ARCHITECTURE.md).
+This guide covers TuxInDrive 0.26.84 on Linux, Windows, macOS and Android. Windows and macOS retain the Linux GTK desktop layout, while Android reorganizes accounts, synchronized folders, cloud files, activity and settings for touch displays. Platform-specific installation and signing details are in [Platform support](PLATFORM_SUPPORT.md). Administrators and developers can continue with the [documentation index](README.md), [operations guide](OPERATIONS.md), and [architecture reference](ARCHITECTURE.md).
 
 Credentials for rclone-backed providers are kept in rclone's authenticated encrypted configuration. TuxInDrive generates its configuration key locally and stores it in GNOME Secret Service; existing rclone configurations already encrypted by an advanced user are left under that user's password-command setup. Proton's official CLI separately stores its browser session in Secret Service under `ch.proton.drive/drive-sdk-cli`; TuxInDrive never reads or exports it. Do not delete either secret until the related accounts have been disconnected.
 
@@ -161,6 +161,27 @@ log out and back in, restart TuxInDrive, and manually use **Sync now** on each
 paused folder. Do not delete the encrypted rclone configuration or replace its
 key. Credential lookups now fail within a bounded wait instead of hanging for
 hours; paused folders are not automatically re-enabled by this update.
+
+### Synchronize all and pause from 0.26.84
+
+The tray command **Synchronize all now** explicitly turns on saved folders and
+files-on-demand drives, including previously disabled jobs, and saves that choice
+before queuing their normal manual synchronization. Already-running jobs are not
+started twice. Manual-only AI backups run once without becoming automatic.
+Completed one-time file drops are excluded so retired invitations are not replayed.
+
+The tray's **Pause all synchronization** check follows the saved job state and
+clears when a job is manually resumed. Battery, metered-network and time-window
+rules still apply: a job can be enabled but waiting for policy to allow transfers.
+Integrity, mass-change, verification and recovery checks still run and may pause
+the affected job again. Inspect **Error details** if this happens; enabling a job
+does not repair the underlying provider or file problem. One unusable local folder
+does not prevent the remaining jobs from being dispatched.
+
+Manual-only and disabled backups do not start background change monitors. If the
+app reports an invalid managed desktop policy, local search and diagnostics stay
+available but provider access is blocked. Ask the administrator to repair the
+policy and restart TuxInDrive; do not remove private configuration or credentials.
 
 ### Search all synchronized folders
 

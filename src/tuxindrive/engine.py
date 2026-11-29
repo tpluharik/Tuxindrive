@@ -109,8 +109,10 @@ class SyncEngine:
         rclone_path: str = "rclone",
         proton: ProtonDriveClient | None = None,
         bandwidth: GlobalBandwidthController | None = None,
+        admission: Callable[[SyncJob], str] = lambda _job: "",
     ) -> None:
         self.rclone_path = rclone_path
+        self.admission = admission
         self._processes: dict[str, subprocess.Popen[str]] = {}
         self._active_jobs: set[str] = set()
         self._admitted_jobs: set[str] = set()
@@ -1559,6 +1561,9 @@ class SyncEngine:
         dry_run: bool = False,
         priority: int = 1,
     ) -> bool:
+        if reason := self.admission(job):
+            callback(JobResult(job.id, False, reason, self._log_path(job), cancelled=True))
+            return False
         if self._job_backends.get(job.id) == "proton_cli" and job.mode is SyncMode.VIRTUAL_DRIVE:
             callback(JobResult(
                 job.id,
@@ -1584,7 +1589,15 @@ class SyncEngine:
                 daemon=True,
             ).start()
             return True
-        job.local.mkdir(parents=True, exist_ok=True)
+        try:
+            job.local.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            # A bad local folder must fail only this job, not abort the GTK
+            # command that is dispatching the remaining synchronization jobs.
+            callback(JobResult(
+                job.id, False, f"Cannot prepare local folder: {exc}", self._log_path(job),
+            ))
+            return False
         with self._lock:
             if (
                 job.id in self._active_jobs
@@ -1700,6 +1713,8 @@ class SyncEngine:
 
     def start_mount(self, job: SyncJob) -> JobResult:
         log_path = self._log_path(job)
+        if reason := self.admission(job):
+            return JobResult(job.id, False, reason, log_path, cancelled=True)
         with self._lock:
             existing = self._mounts.get(job.id)
             if existing and existing.poll() is None:
@@ -1989,8 +2004,13 @@ class SyncEngine:
         callback: Callable[[JobResult], None],
         reconcile: Callable[[SyncJob], None],
     ) -> None:
+        # Also retire an existing monitor when settings change to manual-only.
+        self.stop_callbacks(job.id)
         if (
-            job.is_git
+            not job.enabled
+            or not job.allows_automatic_runs
+            or self.admission(job)
+            or job.is_git
             or job.is_codex_text_backup
             or self._job_backends.get(job.id) == "proton_cli"
             or job.mode is SyncMode.VIRTUAL_DRIVE
@@ -1998,7 +2018,6 @@ class SyncEngine:
             or not job.initialized
         ):
             return
-        self.stop_callbacks(job.id)
         initial_remote = self._callback_baselines.pop(job.id, None)
         initial_local = None
         if initial_remote is None and job.mode is SyncMode.TWO_WAY:
@@ -2026,6 +2045,7 @@ class SyncEngine:
                 *self.bandwidth.rclone_args(job.bandwidth_limit),
             ],
             scan_jitter=self.bandwidth.scan_jitter,
+            admission=lambda: self.admission(job),
         )
         self._monitors[job.id] = monitor
         monitor.start()
@@ -2073,7 +2093,7 @@ class SyncEngine:
         changes: list[FileChange],
         callback: Callable[[JobResult], None],
     ) -> bool:
-        if not job.enabled or not job.allows_automatic_runs or retry_wait_seconds(
+        if self.admission(job) or not job.enabled or not job.allows_automatic_runs or retry_wait_seconds(
             job, datetime.now(timezone.utc)
         ) > 0:
             return False
@@ -2087,6 +2107,8 @@ class SyncEngine:
             self._incremental_jobs.add(job.id)
         try:
             with self.bandwidth.guard():
+                if self.admission(job) or not job.enabled or not job.allows_automatic_runs:
+                    return False
                 return self._apply_incremental_unlocked(job, changes, callback)
         finally:
             with self._lock:
@@ -2394,6 +2416,9 @@ class SyncEngine:
         recovered_duplicates: tuple[str, ...] = (),
         provider_refresh_attempts: int = 0,
     ) -> None:
+        if reason := self.admission(job):
+            callback(JobResult(job.id, False, reason, log_path, cancelled=True))
+            return
         if job.is_codex_text_backup and (
             job.mode is not SyncMode.UPLOAD_ONLY or job.is_git
             or self._job_backends.get(job.id) == "proton_cli"

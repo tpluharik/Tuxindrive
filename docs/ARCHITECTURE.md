@@ -11,6 +11,14 @@ the task-oriented [user guide](USER_GUIDE.md), persisted-field
 
 ## System overview
 
+In 0.26.84, the optional administrator policy is loaded once before provider
+clients are constructed. Invalid/unreadable policy produces a cached blocked
+state rather than unrestricted defaults. Admission is checked at controller,
+sync queue/worker, mount, callback, provider-command/authorization and mail
+boundaries. Offline search and diagnostics remain available. Callback monitors
+retire when a job becomes disabled/manual-only and recheck before startup scans
+and process admission; manual transfers use their normal explicit path.
+
 TuxInDrive is a local orchestration layer around provider APIs, rclone, Git,
 the official Proton Drive CLI, operating-system credential stores, and
 platform file APIs. The desktop application is Python with GTK 3. Android is a

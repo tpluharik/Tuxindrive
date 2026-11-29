@@ -19,6 +19,12 @@ SPEC.loader.exec_module(NATIVE)
 
 
 class CiWorkflowTests(unittest.TestCase):
+    def test_windows_verifier_script_assignment_and_native_parser_gate(self):
+        self.assertEqual(NATIVE.WINDOWS_SIGNATURE_SCRIPT.splitlines()[0], "$ErrorActionPreference = 'Stop'")
+        workflow = (ROOT / ".github/workflows/platform-packages.yml").read_text()
+        self.assertIn("m.WINDOWS_SIGNATURE_SCRIPT", workflow)
+        self.assertIn("[System.Management.Automation.Language.Parser]::ParseInput", workflow)
+        self.assertIn("if ($errors.Count -ne 0)", workflow)
     def test_reliability_installs_same_hashed_inputs_before_execution(self):
         build = (ROOT / ".github/workflows/build.yml").read_text()
         reliability = (ROOT / ".github/workflows/reliability.yml").read_text()
@@ -91,6 +97,7 @@ class CiWorkflowTests(unittest.TestCase):
                 output.writestr("tuxindrive-rclone-password.exe", b"synthetic only")
             NATIVE.verify_windows(root, "0.26.81", {"TUXINDRIVE_WINDOWS_CERT_SHA256": "a" * 64})
             self.assertEqual(command.call_count, 3)
+            self.assertTrue(all(call.args[0][-1] == NATIVE.WINDOWS_SIGNATURE_SCRIPT for call in command.call_args_list))
             with zipfile.ZipFile(archive, "w") as output:
                 output.writestr("../../TuxInDrive.exe", b"synthetic only")
             with self.assertRaisesRegex(ValueError, "entry point"):

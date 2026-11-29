@@ -24,6 +24,19 @@ class SyncEngineCommandTests(unittest.TestCase):
     def setUp(self):
         self.engine = SyncEngine("/usr/bin/rclone")
 
+    def test_unusable_local_folder_reports_failure_without_breaking_bulk_dispatch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            parent = Path(temporary) / "not-a-directory"
+            parent.write_text("synthetic", encoding="utf-8")
+            job = SyncJob("cloud", str(parent / "child"))
+            callback = Mock()
+            self.assertFalse(self.engine.run_async(job, callback))
+            result = callback.call_args.args[0]
+            self.assertFalse(result.success)
+            self.assertIn("Cannot prepare local folder", result.message)
+            self.assertEqual(result.job_id, job.id)
+            self.assertNotIn(job.id, self.engine.running_jobs)
+
     def test_rclone_progress_parser_accepts_stats_and_rejects_other_lines(self):
         self.assertEqual(
             parse_rclone_progress("Transferred: 12 MiB / 48 MiB, 25%, 2 MiB/s"), 25

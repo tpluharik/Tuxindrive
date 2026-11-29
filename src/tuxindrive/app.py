@@ -114,7 +114,7 @@ from .error_details import details_for_job
 from .network_recovery import plan_network_retry, retry_wait_seconds
 from .live_log import newest_first_log
 from .recovery_advisor import advice_for_error
-from .managed_policy import ManagedPolicy, load_managed_policy
+from .managed_policy import ManagedPolicy, desktop_policy
 from .scheduling import persisted_run_time
 from .provider_probe import ProviderCapabilityProbe
 from .selective_rules import PRESETS, preset_by_key, preview_local_rules
@@ -5753,6 +5753,9 @@ class MainWindow(Gtk.ApplicationWindow):
     def _configure_github(
         self, account: Account | None = None, job: SyncJob | None = None
     ) -> None:
+        if not self.controller.managed_policy.provider_allowed(Provider.GITHUB):
+            self.message(self.controller.managed_policy.summary, Gtk.MessageType.WARNING)
+            return
         dialog = GitHubSyncDialog(
             self, self.controller.config.folder_groups, account=account, job=job
         )
@@ -6135,6 +6138,9 @@ class MainWindow(Gtk.ApplicationWindow):
             self.message("This Nextcloud account uses its configured server URL.")
 
     def _reconnect(self, _item: Gtk.MenuItem, account: Account) -> None:
+        if not self.controller.managed_policy.provider_allowed(account.provider):
+            self.message(self.controller.managed_policy.summary, Gtk.MessageType.WARNING)
+            return
         if account.provider is Provider.PEER:
             self._show_peer_sharing(_item)
             return
@@ -6859,11 +6865,9 @@ class TuxInDriveApplication(Gtk.Application):
             self.config = self.store.load()
         except RuntimeError:
             self.config = AppConfig()
-        try:
-            self.managed_policy = load_managed_policy()
-        except RuntimeError as exc:
-            LOGGER.error("Managed policy rejected: %s", exc)
-            self.managed_policy = ManagedPolicy()
+        self.managed_policy = desktop_policy()
+        if self.managed_policy.blocked_reason:
+            LOGGER.error("%s", self.managed_policy.blocked_reason)
         self.managed_policy.apply(self.config.settings)
         self.bandwidth = GlobalBandwidthController(
             self.config.settings.global_bandwidth_limit,
@@ -6873,9 +6877,11 @@ class TuxInDriveApplication(Gtk.Application):
         )
         self.updater = UpdateManager(__version__, bandwidth=self.bandwidth)
         set_language(self.config.settings.language)
-        self.rclone = RcloneClient(self.config.settings.rclone_path)
+        self.rclone = RcloneClient(self.config.settings.rclone_path,
+                                   admission=lambda: self.managed_policy.blocked_reason)
         self.capability_probe = ProviderCapabilityProbe(self.config.settings.rclone_path)
-        self.proton = ProtonDriveClient(self.config.settings.proton_drive_path)
+        self.proton = ProtonDriveClient(self.config.settings.proton_drive_path,
+                                       admission=lambda: self.managed_policy.blocked_reason)
         self.cloud_browser = CloudBrowserClient(
             self.rclone, self.proton, lambda: self.config.accounts
         )
@@ -6883,6 +6889,7 @@ class TuxInDriveApplication(Gtk.Application):
             self.config.settings.rclone_path,
             proton=self.proton,
             bandwidth=self.bandwidth,
+            admission=lambda _job: self.managed_policy.blocked_reason,
         )
         self.engine.configure_streaming_refresh(
             self.config.settings.streaming_refresh_mode
@@ -6895,7 +6902,7 @@ class TuxInDriveApplication(Gtk.Application):
         self.mail_accounts = MailAccountStore(config_root() / "mail-accounts.json")
         self.mail_authorization = MailAuthorization()
         self.mail_search_index = MailSearchIndex(cache_root() / "mail-search.sqlite3")
-        if not self.managed_policy.allow_content_indexing:
+        if not self.managed_policy.blocked_reason and not self.managed_policy.allow_content_indexing:
             self.mail_search_index.clear_contents()
         self._search_index_lock = threading.Lock()
         self._search_index_started = False
@@ -7572,22 +7579,84 @@ class TuxInDriveApplication(Gtk.Application):
             )
         return False
 
+    def synchronize_all_now(self) -> None:
+        """Explicitly resume saved jobs, then use normal manual admission.
+
+        Enable the entire set before configuring streaming bandwidth or starting
+        any worker. Completed one-time invitations must never be replayed by a
+        global resume. No baseline, error evidence or safety limits are reset.
+        """
+        jobs = [job for job in self.config.jobs
+                if not (job.one_time_drop_id and job.initialized)]
+        if not jobs:
+            return
+        for job in jobs:
+            job.enabled = True
+            job.clear_failures()
+        self.save()
+        decision = TransferPolicy(self.config.settings).evaluate()
+        for job in jobs:
+            if job.id not in self.engine.running_jobs:
+                self.run_job(job, decision=decision)
+        if self.window:
+            self.window.refresh()
+
+    def _toggle_pause_all(self, item: Gtk.CheckMenuItem) -> None:
+        paused = item.get_active()
+        for job in self.config.jobs:
+            if job.one_time_drop_id and job.initialized:
+                continue
+            job.enabled = not paused
+            if paused:
+                self.stop_job(job)
+        self.save()
+        if self.window:
+            self.window.refresh()
+
+    def _sync_pause_menu(self) -> None:
+        item = getattr(self, "_pause_all_item", None)
+        if item is None:
+            return
+        jobs = [job for job in self.config.jobs
+                if not (job.one_time_drop_id and job.initialized)]
+        paused = bool(jobs) and not any(job.enabled for job in jobs)
+        if item.get_active() != paused:
+            # Updating presentation must not invoke the bulk pause operation.
+            item.handler_block(self._pause_all_handler)
+            try:
+                item.set_active(paused)
+            finally:
+                item.handler_unblock(self._pause_all_handler)
+
     def run_job(
         self,
         job: SyncJob,
         quiet: bool = False,
         decision: PolicyDecision | None = None,
     ) -> None:
+        policy = getattr(self, "managed_policy", None)
+        if policy is not None and policy.blocked_reason:
+            job.last_status = policy.blocked_reason
+            if self.window and not quiet:
+                self.window.message(policy.blocked_reason, Gtk.MessageType.WARNING)
+            return
         if quiet and (not job.enabled or not job.allows_automatic_runs):
             return
         if quiet and retry_wait_seconds(job, datetime.now(timezone.utc)) > 0:
             return
         if not quiet:
-            job.clear_failures()
-        self.engine.configure_jobs(self.config.jobs, self.config.accounts)
-        if not job.enabled and not quiet:
+            changed = not job.enabled or any((
+                job.consecutive_failures, job.last_failure_signature,
+                job.network_failures, job.network_retry_at,
+            ))
             job.enabled = True
             job.clear_failures()
+            if changed:
+                # Persist explicit resume even if policy defers the transfer or
+                # another worker is already active. Configure after enabling so
+                # a resumed stream receives its share of the bandwidth budget.
+                self.save()
+        self.engine.configure_jobs(self.config.jobs, self.config.accounts)
         if job.id in self.engine.running_jobs:
             if self.window and not quiet:
                 self.window.message(f"{job.name} is already synchronizing.")
@@ -7946,6 +8015,8 @@ class TuxInDriveApplication(Gtk.Application):
         return True
 
     def _mail_admission(self):
+        if self.managed_policy.blocked_reason:
+            return self.managed_policy.blocked_reason
         decision = TransferPolicy(self.config.settings).evaluate()
         return "" if decision.allowed else decision.reason
 
@@ -7991,21 +8062,12 @@ class TuxInDriveApplication(Gtk.Application):
         sync_all = Gtk.MenuItem(label="Synchronize all now")
         sync_all.connect(
             "activate",
-            lambda _item: [self.run_job(job) for job in self.config.jobs if job.enabled],
+            lambda _item: self.synchronize_all_now(),
         )
         pause_all = Gtk.CheckMenuItem(label="Pause all synchronization")
-
-        def toggle_pause(item: Gtk.CheckMenuItem) -> None:
-            paused = item.get_active()
-            for job in self.config.jobs:
-                job.enabled = not paused
-                if paused:
-                    self.stop_job(job)
-            self.save()
-            if self.window:
-                self.window.refresh()
-
-        pause_all.connect("toggled", toggle_pause)
+        self._pause_all_item = pause_all
+        self._pause_all_handler = pause_all.connect("toggled", self._toggle_pause_all)
+        self._sync_pause_menu()
         logs = Gtk.MenuItem(label="Open diagnostic logs")
         logs.connect("activate", lambda _item: MainWindow._open_path(log_directory()))
         quit_item = Gtk.MenuItem(label="Quit")
@@ -8173,6 +8235,7 @@ class TuxInDriveApplication(Gtk.Application):
 
     def save(self) -> None:
         self.store.save(self.config)
+        self._sync_pause_menu()
         self._publish_nautilus_state()
         self._refresh_tray_from_jobs()
 
@@ -8233,6 +8296,8 @@ class TuxInDriveApplication(Gtk.Application):
             legacy_target.unlink(missing_ok=True)
 
     def _load_runtime(self) -> dict[str, Provider]:
+        if self.managed_policy.blocked_reason:
+            raise RuntimeError(self.managed_policy.blocked_reason)
         executable = self.rclone.ensure_available()
         self.engine.rclone_path = executable
         LOGGER.info("Cloud transfer engine ready: %s", executable)

@@ -73,8 +73,9 @@ class RcloneClient:
     into logs.
     """
 
-    def __init__(self, executable: str = "rclone") -> None:
+    def __init__(self, executable: str = "rclone", *, admission=lambda: "") -> None:
         self.executable = executable
+        self.admission = admission
         self._oauth_guard = threading.Lock()
         self._oauth_process: subprocess.Popen[str] | None = None
         self._oauth_session: str | None = None
@@ -89,6 +90,8 @@ class RcloneClient:
         return False
 
     def ensure_available(self) -> str:
+        if reason := self.admission():
+            raise RcloneError(reason)
         if self.available():
             return self.executable
         self.executable = install_rclone()
@@ -610,6 +613,8 @@ class RcloneClient:
     def _run_oauth(
         self, args: list[str], session_id: str, timeout: int
     ) -> subprocess.CompletedProcess[str]:
+        if reason := self.admission():
+            raise RcloneError(reason)
         if not self.available():
             self.ensure_available()
         if "--continue" in args and self._callback_port_busy():
@@ -748,6 +753,8 @@ class RcloneClient:
         args: Iterable[str],
         timeout: int = 60,
     ) -> subprocess.CompletedProcess[str]:
+        if reason := self.admission():
+            raise RcloneError(reason)
         if not self.available():
             try:
                 self.ensure_available()

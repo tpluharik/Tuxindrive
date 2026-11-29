@@ -128,7 +128,11 @@ accepts only a small regular, non-symlink, root-owned file which is not group or
 world writable. Schema 1 supports `allowed_providers`, `allowed_mail_providers`,
 `global_bandwidth_ceiling`, `minimum_headroom_percent`,
 `allow_content_indexing`, `allow_cloud_to_cloud`, and `allow_audit_export`.
-An invalid policy is rejected and logged rather than interpreted partially.
+From 0.26.84 an invalid, unreadable, unsafe or dangling-symlink policy is rejected,
+logged, and blocks provider operations instead of falling back to unrestricted
+defaults. Settings, diagnostics and the offline index remain available; repair
+the administrator policy and restart the app to resume network access. No extra
+policy polling is added. A missing policy remains optional for personal desktops.
 
 In the 0.26.71 mail integration, `allow_content_indexing=false` also blocks
 mail attachment-content downloads and removes searchable cached mail text at

@@ -28,11 +28,23 @@ class ManagedPolicy:
     allow_cloud_to_cloud: bool = True
     allow_audit_export: bool = True
     allowed_mail_providers: tuple[MailProvider, ...] | None = None
+    blocked_reason: str = ""
+
+    @classmethod
+    def invalid(cls, reason: str) -> "ManagedPolicy":
+        return cls(active=True, source=str(DEFAULT_POLICY_PATH),
+                   allow_content_indexing=False, allow_cloud_to_cloud=False,
+                   allowed_mail_providers=(), blocked_reason=(
+                       "Provider operations blocked: invalid managed desktop policy. "
+                       "Ask the administrator to repair the policy and restart TuxInDrive. " + reason
+                   ))
 
     def provider_allowed(self, provider: Provider) -> bool:
-        return not self.allowed_providers or provider in self.allowed_providers
+        return not self.blocked_reason and (not self.allowed_providers or provider in self.allowed_providers)
 
     def mail_provider_allowed(self, provider: MailProvider | str) -> bool:
+        if self.blocked_reason:
+            return False
         if self.allowed_mail_providers is not None:
             return MailProvider(provider) in self.allowed_mail_providers
         # An existing restrictive drive allowlist must not implicitly allow mail.
@@ -54,6 +66,8 @@ class ManagedPolicy:
 
     @property
     def summary(self) -> str:
+        if self.blocked_reason:
+            return self.blocked_reason
         if not self.active:
             return "No managed desktop policy is active."
         providers = ", ".join(item.label for item in self.allowed_providers) or "all providers"
@@ -67,13 +81,22 @@ class ManagedPolicy:
         )
 
 
+def desktop_policy(path: Path = DEFAULT_POLICY_PATH, *, require_root: bool = True) -> ManagedPolicy:
+    """An absent policy is optional; an unreadable/invalid one is not permission."""
+    try:
+        return load_managed_policy(path, require_root=require_root)
+    except (RuntimeError, OSError, UnicodeError) as exc:
+        return ManagedPolicy.invalid(str(exc))
+
+
 def load_managed_policy(path: Path = DEFAULT_POLICY_PATH, *, require_root: bool = True) -> ManagedPolicy:
     path = Path(path)
-    if not path.exists():
+    try:
+        details = path.lstat()
+    except FileNotFoundError:
         return ManagedPolicy()
-    if path.is_symlink():
+    if stat.S_ISLNK(details.st_mode):
         raise RuntimeError("Managed policy must not be a symbolic link")
-    details = path.stat()
     if not stat.S_ISREG(details.st_mode) or details.st_size > MAX_POLICY_BYTES:
         raise RuntimeError("Managed policy must be a small regular file")
     if require_root and os.name != "nt":

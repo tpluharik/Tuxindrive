@@ -17,6 +17,18 @@ import tempfile
 import zipfile
 
 
+WINDOWS_SIGNATURE_SCRIPT = """$ErrorActionPreference = 'Stop'
+$s = Get-AuthenticodeSignature -LiteralPath $env:TUXINDRIVE_SIGNATURE_FILE
+$hash = ''
+if ($null -ne $s.SignerCertificate) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($s.SignerCertificate.RawData)).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+@{status=[string]$s.Status; sha256=$hash; timestamp=($null -ne $s.TimeStamperCertificate)} | ConvertTo-Json -Compress
+"""
+
+
 def command(arguments, environment=None):
     result = subprocess.run(arguments, capture_output=True, text=True,
         timeout=120, check=False, env=environment)
@@ -38,19 +50,8 @@ def verify_windows(directory, version, environment):
         raise ValueError("Native Windows signing requires the approved certificate SHA-256")
     if platform.system() != "Windows":
         raise ValueError("Authenticode verification requires Windows")
-    script = """+$ErrorActionPreference = 'Stop'
-$s = Get-AuthenticodeSignature -LiteralPath $env:TUXINDRIVE_SIGNATURE_FILE
-$hash = ''
-if ($null -ne $s.SignerCertificate) {
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    try { $hash = [BitConverter]::ToString($sha.ComputeHash($s.SignerCertificate.RawData)).Replace('-', '').ToLowerInvariant() }
-    finally { $sha.Dispose() }
-}
-@{status=[string]$s.Status; sha256=$hash; timestamp=($null -ne $s.TimeStamperCertificate)} | ConvertTo-Json -Compress
-"""
-
     def verify(path):
-        result = json.loads(command(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+        result = json.loads(command(["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_SIGNATURE_SCRIPT],
             {**environment, "TUXINDRIVE_SIGNATURE_FILE": str(path.resolve())}))
         if (result.get("status") != "Valid" or result.get("sha256") != expected
                 or result.get("timestamp") is not True):

@@ -2,6 +2,24 @@
 
 This changelog summarizes user-visible releases. Detailed operation, safety limitations, and recovery instructions are maintained in the [user guide](docs/USER_GUIDE.md).
 
+## 0.26.84 — explicit resume and review fixes
+
+- Make Synchronize all now enable and persist disabled folders/streaming drives
+  before normal manual admission. Keep manual-only backup schedules, active-job
+  deduplication and all data-safety checks; never replay completed one-time drops.
+- Keep the tray pause check consistent with saved job state, include resumed
+  drives in the bandwidth budget, and isolate unusable local folders so one
+  failure cannot interrupt dispatch of the remaining jobs.
+- Fail closed for malformed/unreadable/unsafe administrator policy. Block
+  provider operations, callback work and mail refresh while retaining local
+  settings, diagnostics and offline indexes. An absent policy stays optional.
+- Stop existing and reject new callback monitors for disabled/manual-only
+  backups, including startup races before filesystem/provider scans. Normal
+  automatic incremental synchronization remains available.
+- Correct the pending Windows Authenticode verifier and parse its actual
+  PowerShell script in Windows CI. Native Windows/macOS publisher credentials
+  remain unconfigured; Android and offline updater signing retain their identity.
+
 ## 0.26.83 — scheduled background mail indexing
 
 - Add opt-in recurring Gmail/Microsoft 365 attachment indexing per mailbox,

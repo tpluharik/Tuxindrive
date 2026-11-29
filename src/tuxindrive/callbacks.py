@@ -274,8 +274,10 @@ class ChangeMonitor:
         network_guard: Callable[[], ContextManager] | None = None,
         rclone_args: Callable[[], list[str]] | None = None,
         scan_jitter: Callable[[float], float] | None = None,
+        admission: Callable[[], str] = lambda: "",
     ) -> None:
         self.job = job
+        self.admission = admission
         self.rclone_path = rclone_path
         self.apply = apply
         self.reconcile = reconcile
@@ -332,7 +334,7 @@ class ChangeMonitor:
                     self.thread.join(0.5)
 
     def _run_command(self, command: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
-        if self.stop_event.is_set():
+        if not self._can_scan():
             raise RuntimeError("Cloud monitor stopped")
         process = spawn_process(
             command,
@@ -380,9 +382,13 @@ class ChangeMonitor:
 
     def local_snapshot(self) -> dict[str, FileState]:
         result: dict[str, FileState] = {}
+        if not self._can_scan():
+            return result
         if not self.job.local.exists():
             return result
         for root, directories, files in os.walk(self.job.local, followlinks=False):
+            if not self._can_scan():
+                return result
             relative_root = os.path.relpath(root, self.job.local)
             directories[:] = [
                 directory for directory in directories
@@ -411,6 +417,8 @@ class ChangeMonitor:
         return result
 
     def remote_snapshot(self) -> dict[str, FileState]:
+        if not self._can_scan():
+            raise RuntimeError("Cloud monitor stopped")
         key = (
             self.rclone_path(), self.job.remote_spec,
             tuple(self.rclone_args()),
@@ -532,7 +540,14 @@ class ChangeMonitor:
             if manifest_name:
                 Path(manifest_name).unlink(missing_ok=True)
 
+    def _can_scan(self) -> bool:
+        return (not self.stop_event.is_set() and self.job.enabled
+                and self.job.realtime_sync and self.job.allows_automatic_runs
+                and not self.admission())
+
     def _run(self) -> None:
+        if not self._can_scan():
+            return
         local = self.initial_local_snapshot
         if local is None:
             local = self.local_snapshot()
@@ -543,6 +558,8 @@ class ChangeMonitor:
                 if not self._excluded(path)
             }
             self.initial_local_snapshot = None
+        if not self._can_scan():
+            return
         try:
             events: InotifyTreeMonitor | None = self.event_factory(self.job.local, self._excluded)
         except OSError:
@@ -568,6 +585,11 @@ class ChangeMonitor:
                         events.close()
                     self._event_monitor = None
                     return
+                if not self._can_scan():
+                    if events is not None:
+                        events.close()
+                    self._event_monitor = None
+                    return
                 remote = self.remote_snapshot()
                 remote_known = True
                 self.last_remote_success = time.monotonic()
@@ -577,6 +599,11 @@ class ChangeMonitor:
         # installation/remote baseline. Events remain queued by the kernel,
         # while this second snapshot catches anything changed just before the
         # watches were installed.
+        if not self._can_scan():
+            if events is not None:
+                events.close()
+            self._event_monitor = None
+            return
         startup_local = self.local_snapshot()
         startup_changes = changes_between(local, startup_local, "local")
         local = startup_local
@@ -590,10 +617,7 @@ class ChangeMonitor:
         remote_delay = base_delay + self.scan_jitter(base_delay)
         recovery_due: float | None = None
         try:
-            while not self.stop_event.is_set():
-                if not self.job.enabled or not self.job.realtime_sync:
-                    self.stop_event.wait(1.0)
-                    continue
+            while self._can_scan():
                 now = time.monotonic()
                 remote_due_at = last_remote_scan + remote_delay
                 if recovery_due is not None:

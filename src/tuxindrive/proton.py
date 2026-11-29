@@ -117,8 +117,9 @@ class ProtonDriveClient:
     OS keychain store and never reads, writes, exports, or logs the session.
     """
 
-    def __init__(self, executable: str = "proton-drive") -> None:
+    def __init__(self, executable: str = "proton-drive", *, admission=lambda: "") -> None:
         self.executable = executable
+        self.admission = admission
         self._login_lock = threading.Lock()
         self._login_process: subprocess.Popen[str] | None = None
         self._cancelled_jobs: set[str] = set()
@@ -161,6 +162,8 @@ class ProtonDriveClient:
         is trusted only after it matches the SHA-512 value from Proton's own
         manifest; partial or mismatched downloads are never made executable.
         """
+        if reason := self.admission():
+            raise ProtonDriveError(reason)
         platform_name = self._platform_name()
         try:
             manifest_response = self._open_url(PROTON_CLI_MANIFEST)
@@ -326,6 +329,8 @@ class ProtonDriveClient:
 
     def login(self) -> None:
         """Open Proton's browser flow and wait for its Secret Service session."""
+        if reason := self.admission():
+            raise ProtonDriveError(reason)
         executable = self.resolve()
         with self._login_lock:
             if self._login_process and self._login_process.poll() is None:
@@ -645,6 +650,8 @@ class ProtonDriveClient:
         job_id: str = "",
         process_callback: Callable[[subprocess.Popen[str]], None] | None = None,
     ) -> subprocess.CompletedProcess[str]:
+        if reason := self.admission():
+            raise ProtonDriveError(reason)
         executable = self.resolve()
         if job_id and job_id in self._cancelled_jobs:
             self._cancelled_jobs.discard(job_id)

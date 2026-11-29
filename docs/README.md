@@ -33,6 +33,7 @@ facts are identified by version; planned work is never described as shipped.
 
 ## Feature and history references
 
+- [November 2026 code review](CODE_REVIEW_2026_11_29.md) — explicit synchronize-all fixes, local checks and ranked follow-up improvements.
 - [Roadmap](ROADMAP.md) — implemented and planned work.
 - [Changelog](../CHANGELOG.md) — release-by-release history.
 - [Security policy](../SECURITY.md) — supported releases and private vulnerability reporting.

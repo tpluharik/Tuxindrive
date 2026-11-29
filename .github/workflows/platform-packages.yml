@@ -193,6 +193,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Parse the actual Authenticode verifier before building
+        shell: pwsh
+        run: |
+          $script = python -c "import importlib.util; s=importlib.util.spec_from_file_location('native','scripts/verify-native-distribution.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.WINDOWS_SIGNATURE_SCRIPT)"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not load native verifier' }
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseInput(($script -join "`n"), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -ne 0) { throw 'Native verifier PowerShell syntax is invalid' }
       - name: Restore SHA-256-pinned Windows runtime and installer compiler
         shell: pwsh
         run: python scripts/build-environment.py restore --platform windows-x64 --lock packaging/build-environments/windows-x64.lock.json
